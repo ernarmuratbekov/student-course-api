@@ -1,0 +1,96 @@
+@baseUrl = http://localhost:3000
+
+### Optional: choose environment local3000/local4000 to override baseUrl
+### Health check
+GET {{baseUrl}}/health
+
+> {%
+client.test("Health status is 200", function () {
+  client.assert(response.status === 200);
+});
+%}
+
+### Create student
+POST {{baseUrl}}/students
+Content-Type: application/json
+
+{
+  "name": "Islam",
+  "email":"Islam.Makhachev{{$timestamp}}@example.com"
+}
+
+> {%
+client.global.set("studentId", response.body.id);
+client.test("Student created", function () {
+  client.assert(response.status === 201);
+});
+%}
+
+### Create course
+POST {{baseUrl}}/courses
+Content-Type: application/json
+
+{
+  "course_name": "Web Programming",
+  "instructor": "Vladislav",
+  "credit_hours": 3
+}
+
+> {%
+client.global.set("courseId", response.body.id);
+client.test("Course created", function () {
+  client.assert(response.status === 201);
+});
+%}
+
+### Enroll student with grades
+POST {{baseUrl}}/enrollments
+Content-Type: application/json
+
+{
+  "student_id": {{studentId}},
+  "course_id": {{courseId}},
+  "assignment1": 80,
+  "assignment2": 90,
+  "midterm_exam": 85,
+  "final_exam": 88,
+  "final_project": 92
+}
+
+> {%
+client.global.set("enrollmentId", response.body.id);
+client.test("Enrollment created", function () {
+  client.assert(response.status === 201);
+});
+client.test("Final grade exists", function () {
+  client.assert(response.body.final_grade !== undefined);
+});
+%}
+
+### Get student GPA
+GET {{baseUrl}}/students/{{studentId}}/gpa
+
+> {%
+client.test("GPA returns 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("GPA contains 4-scale", function () {
+  client.assert(response.body.gpa_4_scale >= 0 && response.body.gpa_4_scale <= 4);
+});
+%}
+
+### Validation test: grade out of range
+POST {{baseUrl}}/enrollments
+Content-Type: application/json
+
+{
+  "student_id": {{studentId}},
+  "course_id": {{courseId}},
+  "assignment1": 101
+}
+
+> {%
+client.test("Validation rejects invalid grade", function () {
+  client.assert(response.status === 400);
+});
+%}
